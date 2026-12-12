@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Plus, Calendar, Clock, MapPin, Trash2, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { BRANDS, STATIONS, brandLabel, normalizeStations } from "@/lib/stations";
 
 export const Route = createFileRoute("/_authenticated/agenda")({
   component: AgendaComponent,
@@ -94,17 +95,25 @@ function AgendaComponent() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newEvent, setNewEvent] = useState({ title: "", time: "", location: "", client_name: "" });
   const [viewYear, setViewYear] = useState(new Date().getFullYear());
+  const [brandFilter, setBrandFilter] = useState("");
+  const [stationFilter, setStationFilter] = useState("");
 
   const { data: contracts = [] } = useQuery({
     queryKey: ["agenda-contracts"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("contracts")
-        .select("id, event_date, event_start_time, event_end_time, event_location, event_address, description, contratante_name, status, total_value")
-        .not("event_date", "is", null)
-        .order("event_date");
+        .select("id, event_date, event_date_time, event_start_time, event_end_time, event_location, event_address, description, service_description, contratante_name, status, total_value, brand, stations, clients(name)")
+        .order("event_date_time");
       if (error) throw error;
-      return data || [];
+      return (data || []).map((ct: any) => ({
+        ...ct,
+        event_date: ct.event_date || (ct.event_date_time ? ct.event_date_time.slice(0, 10) : null),
+        event_start_time: ct.event_start_time || (ct.event_date_time
+          ? new Date(ct.event_date_time).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""),
+        contratante_name: ct.contratante_name || ct.clients?.name || "",
+        description: ct.description || ct.service_description || "",
+      })).filter((ct: any) => ct.event_date);
     },
   });
 
@@ -145,11 +154,16 @@ function AgendaComponent() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["manual-events"] }); toast.success("Evento removido!"); },
   });
 
+  const filteredContracts = contracts.filter((ct: any) =>
+    (!brandFilter || ct.brand === brandFilter) &&
+    (!stationFilter || normalizeStations(ct.stations).some((x) => x.id === stationFilter)));
+
   const getEventsForDate = (dateStr: string) => {
-    const c = contracts.filter((ct) => ct.event_date === dateStr).map((ct) => ({
+    const c = filteredContracts.filter((ct) => ct.event_date === dateStr).map((ct) => ({
       id: ct.id, title: ct.description || "Evento", date: ct.event_date, time: ct.event_start_time || "",
       location: ct.event_location || "", client_name: ct.contratante_name || "", status: ct.status,
       type: "contract" as const, value: ct.total_value,
+      brand: ct.brand, stations: normalizeStations(ct.stations),
     }));
     const m = manualEvents.filter((e) => e.date === dateStr).map((e) => ({ ...e, type: "manual" as const }));
     return [...c, ...m];
@@ -176,6 +190,23 @@ function AgendaComponent() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 mb-6">
+        <span className="text-sm font-bold text-muted-foreground">Filtrar:</span>
+        <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)}
+          className="bg-white/[0.05] border border-white/10 text-white rounded-lg px-3 h-10 font-semibold">
+          <option value="">Todas as marcas</option>
+          {BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+        </select>
+        <select value={stationFilter} onChange={(e) => setStationFilter(e.target.value)}
+          className="bg-white/[0.05] border border-white/10 text-white rounded-lg px-3 h-10 font-semibold">
+          <option value="">Todas as estações</option>
+          {STATIONS.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+        </select>
+        {(brandFilter || stationFilter) && (
+          <span className="text-sm text-muted-foreground">{filteredContracts.length} evento(s) no filtro</span>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
         {Array.from({ length: 12 }).map((_, i) => (
           <MiniMonth
@@ -183,7 +214,7 @@ function AgendaComponent() {
             year={viewYear}
             month={i}
             events={manualEvents}
-            contracts={contracts}
+            contracts={filteredContracts}
             onDayClick={setSelectedDate}
             selectedDate={selectedDate}
           />
@@ -214,8 +245,14 @@ function AgendaComponent() {
                     <div className="flex items-start justify-between">
                       <div className="space-y-1 flex-1">
                         <p className="text-sm font-bold text-white">{ev.client_name || ev.title}</p>
-                        {ev.time && <p className="text-xs text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {ev.time}</p>}
+                        {(ev as any).time && <p className="text-xs text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {(ev as any).time}</p>}
                         {ev.location && <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3" /> {ev.location}</p>}
+                        {ev.type === "contract" && ((ev as any).brand || (ev as any).stations?.length > 0) && (
+                          <p className="text-xs text-muted-foreground">
+                            {(ev as any).brand ? brandLabel((ev as any).brand) : ""}
+                            {(ev as any).stations?.length > 0 ? ` • ${(ev as any).stations.map((x: any) => x.label).join(", ")}` : ""}
+                          </p>
+                        )}
                         {ev.type === "contract" && "value" in ev && (ev as any).value && <p className="text-xs text-primary font-bold">{formatCurrency((ev as any).value)}</p>}
                         <span className={`inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${ev.status === "Fechado" ? "bg-green-500/20 text-green-400" : ev.status === "Confirmado" ? "bg-blue-500/20 text-blue-400" : "bg-yellow-500/20 text-yellow-400"}`}>
                           {ev.status}

@@ -1,0 +1,201 @@
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MessageCircle, Loader2, Send, Save } from "lucide-react";
+import { toast } from "sonner";
+import { sendWhatsAppTest, DEFAULT_NOTIFY_NUMBERS } from "@/lib/whatsapp.functions";
+
+// Configuração das notificações de evento pelo WhatsApp (serviço intermediário
+// no número atual). Salva na tabela notification_settings (1 linha por usuário).
+
+interface SettingsForm {
+  provider: "evolution" | "zapi";
+  base_url: string;
+  instance: string;
+  api_token: string;
+  numbers: string; // separados por vírgula
+  hour_before: number;
+  hour_day: number;
+  enabled: boolean;
+}
+
+const DEFAULTS: SettingsForm = {
+  provider: "evolution",
+  base_url: "",
+  instance: "",
+  api_token: "",
+  numbers: DEFAULT_NOTIFY_NUMBERS.join(", "),
+  hour_before: 9,
+  hour_day: 8,
+  enabled: true,
+};
+
+export function WhatsAppSettings() {
+  const [form, setForm] = useState<SettingsForm>(DEFAULTS);
+  const queryClient = useQueryClient();
+  const testFn = useServerFn(sendWhatsAppTest);
+
+  const { data: saved } = useQuery({
+    queryKey: ["notification-settings"],
+    queryFn: async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Não autenticado");
+      const { data, error } = await supabase
+        .from("notification_settings" as any)
+        .select("*")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as any;
+    },
+  });
+
+  useEffect(() => {
+    if (saved) {
+      setForm({
+        provider: saved.provider || "evolution",
+        base_url: saved.base_url || "",
+        instance: saved.instance || "",
+        api_token: saved.api_token || "",
+        numbers: (saved.notify_numbers?.length ? saved.notify_numbers : DEFAULT_NOTIFY_NUMBERS).join(", "),
+        hour_before: saved.hour_before ?? 9,
+        hour_day: saved.hour_day ?? 8,
+        enabled: saved.enabled ?? true,
+      });
+    }
+  }, [saved]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Não autenticado");
+      const payload = {
+        user_id: session.user.id,
+        provider: form.provider,
+        base_url: form.base_url.trim(),
+        instance: form.instance.trim(),
+        api_token: form.api_token.trim(),
+        notify_numbers: form.numbers.split(/[,\n;]/).map((n) => n.replace(/\D/g, "")).filter(Boolean),
+        hour_before: Number(form.hour_before),
+        hour_day: Number(form.hour_day),
+        enabled: form.enabled,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await supabase
+        .from("notification_settings" as any)
+        .upsert(payload as any, { onConflict: "user_id" });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notification-settings"] });
+      toast.success("Configurações do WhatsApp salvas!");
+    },
+    onError: (e: any) => toast.error(`Erro ao salvar: ${e.message}`),
+  });
+
+  const testMutation = useMutation({
+    mutationFn: async () =>
+      testFn({
+        data: {
+          provider: form.provider,
+          base_url: form.base_url.trim(),
+          instance: form.instance.trim(),
+          api_token: form.api_token.trim(),
+          numbers: form.numbers.split(/[,\n;]/).map((n) => n.trim()).filter(Boolean),
+        },
+      }),
+    onSuccess: ({ results }) => {
+      for (const r of results) {
+        if (r.ok) toast.success(`Teste enviado para ${r.number}`);
+        else toast.error(`Falhou para ${r.number}: ${r.detail}`);
+      }
+    },
+    onError: (e: any) => toast.error(`Erro no teste: ${e.message}`),
+  });
+
+  const field = (label: string, node: React.ReactNode, hint?: string) => (
+    <div className="space-y-2">
+      <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{label}</label>
+      {node}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+  const inputCls = "bg-task-dark border-white/10 text-white h-12";
+
+  return (
+    <Card className="bg-white/[0.02] border-white/5 backdrop-blur-md shadow-2xl">
+      <CardHeader>
+        <CardTitle className="text-white flex items-center gap-2">
+          <MessageCircle className="h-5 w-5 text-primary" /> Notificações no WhatsApp
+        </CardTitle>
+        <CardDescription className="text-muted-foreground">
+          Aviso automático <b>1 dia antes</b> e <b>no dia do evento</b>, com data, hora, cliente,
+          local e link do Google Maps — enviado para os seus números pelo serviço intermediário
+          conectado ao seu WhatsApp atual (Evolution API ou Z-API, via QR Code no painel do serviço).
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid md:grid-cols-2 gap-5">
+          {field("Serviço intermediário",
+            <select
+              value={form.provider}
+              onChange={(e) => setForm({ ...form, provider: e.target.value as SettingsForm["provider"] })}
+              className={`${inputCls} w-full rounded-md px-3 border`}
+            >
+              <option value="evolution">Evolution API</option>
+              <option value="zapi">Z-API</option>
+            </select>)}
+          {field("URL do serviço (base URL)",
+            <Input placeholder="https://sua-evolution.exemplo.com" value={form.base_url}
+              onChange={(e) => setForm({ ...form, base_url: e.target.value })} className={inputCls} />,
+            form.provider === "zapi" ? "Z-API: https://api.z-api.io" : "Endereço da sua Evolution API")}
+          {field("Instância",
+            <Input placeholder="nome-da-instancia" value={form.instance}
+              onChange={(e) => setForm({ ...form, instance: e.target.value })} className={inputCls} />)}
+          {field("Token / chave da API",
+            <Input type="password" placeholder="••••••••" value={form.api_token}
+              onChange={(e) => setForm({ ...form, api_token: e.target.value })} className={inputCls} />)}
+          {field("Meus números (com DDI e DDD, separados por vírgula)",
+            <Input value={form.numbers}
+              onChange={(e) => setForm({ ...form, numbers: e.target.value })} className={inputCls} />)}
+          <div className="grid grid-cols-2 gap-4">
+            {field("Hora do aviso (1 dia antes)",
+              <Input type="number" min={0} max={23} value={form.hour_before}
+                onChange={(e) => setForm({ ...form, hour_before: Number(e.target.value) })} className={inputCls} />)}
+            {field("Hora do aviso (no dia)",
+              <Input type="number" min={0} max={23} value={form.hour_day}
+                onChange={(e) => setForm({ ...form, hour_day: Number(e.target.value) })} className={inputCls} />)}
+          </div>
+        </div>
+
+        <label className="flex items-center gap-3 text-sm font-semibold text-white cursor-pointer">
+          <input type="checkbox" checked={form.enabled}
+            onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+            className="h-4 w-4 accent-emerald-500" />
+          Notificações ativadas
+        </label>
+
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold px-6 h-12">
+            {saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+            SALVAR
+          </Button>
+          <Button variant="outline" onClick={() => testMutation.mutate()} disabled={testMutation.isPending}
+            className="border-white/15 text-white font-bold px-6 h-12">
+            {testMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+            ENVIAR TESTE AGORA
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Antes do teste: crie a instância no serviço escolhido e conecte seu WhatsApp lendo o QR Code
+          no painel dele. Depois cole aqui URL, instância e token, salve e envie o teste.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}

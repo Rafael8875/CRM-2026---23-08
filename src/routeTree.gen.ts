@@ -18,6 +18,7 @@ import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedContractsRouteImport } from './routes/_authenticated.contracts'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedFinancialRouteImport } from './routes/_authenticated.financial'
+import { Route as AuthenticatedMeusContratosRouteImport } from './routes/_authenticated.meus-contratos'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated.reports'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated.settings'
 import { Route as ApiPublicCronEventAlertsRouteImport } from './routes/api/public/cron/event-alerts'
@@ -66,6 +67,12 @@ const AuthenticatedFinancialRoute = AuthenticatedFinancialRouteImport.update({
   path: '/financial',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedMeusContratosRoute =
+  AuthenticatedMeusContratosRouteImport.update({
+    id: '/meus-contratos',
+    path: '/meus-contratos',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -92,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/contracts': typeof AuthenticatedContractsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/financial': typeof AuthenticatedFinancialRoute
+  '/meus-contratos': typeof AuthenticatedMeusContratosRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/public/cron/event-alerts': typeof ApiPublicCronEventAlertsRoute
@@ -105,6 +113,7 @@ export interface FileRoutesByTo {
   '/contracts': typeof AuthenticatedContractsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/financial': typeof AuthenticatedFinancialRoute
+  '/meus-contratos': typeof AuthenticatedMeusContratosRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/public/cron/event-alerts': typeof ApiPublicCronEventAlertsRoute
@@ -120,6 +129,7 @@ export interface FileRoutesById {
   '/_authenticated/contracts': typeof AuthenticatedContractsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/financial': typeof AuthenticatedFinancialRoute
+  '/_authenticated/meus-contratos': typeof AuthenticatedMeusContratosRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/public/cron/event-alerts': typeof ApiPublicCronEventAlertsRoute
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
     | '/contracts'
     | '/dashboard'
     | '/financial'
+    | '/meus-contratos'
     | '/reports'
     | '/settings'
     | '/api/public/cron/event-alerts'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '/contracts'
     | '/dashboard'
     | '/financial'
+    | '/meus-contratos'
     | '/reports'
     | '/settings'
     | '/api/public/cron/event-alerts'
@@ -162,6 +174,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contracts'
     | '/_authenticated/dashboard'
     | '/_authenticated/financial'
+    | '/_authenticated/meus-contratos'
     | '/_authenticated/reports'
     | '/_authenticated/settings'
     | '/api/public/cron/event-alerts'
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFinancialRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/meus-contratos': {
+      id: '/_authenticated/meus-contratos'
+      path: '/meus-contratos'
+      fullPath: '/meus-contratos'
+      preLoaderRoute: typeof AuthenticatedMeusContratosRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/reports': {
       id: '/_authenticated/reports'
       path: '/reports'
@@ -270,6 +290,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedContractsRoute: typeof AuthenticatedContractsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedFinancialRoute: typeof AuthenticatedFinancialRoute
+  AuthenticatedMeusContratosRoute: typeof AuthenticatedMeusContratosRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
 }
@@ -281,6 +302,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedContractsRoute: AuthenticatedContractsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedFinancialRoute: AuthenticatedFinancialRoute,
+  AuthenticatedMeusContratosRoute: AuthenticatedMeusContratosRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
 }
