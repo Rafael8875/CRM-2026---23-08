@@ -196,9 +196,10 @@ function AuthComponent() {
               <Label htmlFor="user" className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Usuário</Label>
               <Input
                 id="user"
+                type="text"
                 value={user}
                 onChange={(e) => setUser(e.target.value)}
-                placeholder="Usuário"
+                placeholder="Usuário (ex.: admin)"
                 className="h-12 border-white/5 bg-white/[0.03] text-white placeholder:text-muted-foreground/30 rounded-xl focus:ring-1 focus:ring-primary transition-all px-4"
                 autoComplete="off"
               />
