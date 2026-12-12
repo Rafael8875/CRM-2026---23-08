@@ -4,14 +4,17 @@
 //    header "apikey: <token>", body { number, text }
 //  - Z-API: POST {baseUrl}/instances/{instance}/token/{token}/send-text
 //    body { phone, message }
+//  - CallMeBot (grátis, só para os próprios números):
+//    GET https://api.callmebot.com/whatsapp.php?phone=<numero>&text=<texto>&apikey=<chave do numero>
 // Variáveis de ambiente (têm prioridade sobre a tela de configurações):
 //  WHATSAPP_PROVIDER, WHATSAPP_API_BASE_URL, WHATSAPP_INSTANCE, WHATSAPP_API_TOKEN
 // SOMENTE servidor: nunca importe este arquivo em componentes do navegador.
 
 export interface WhatsAppConfig {
-  provider: "evolution" | "zapi";
+  provider: "evolution" | "zapi" | "callmebot";
   baseUrl: string;
   instance: string;
+  callmebotKeys: Record<string, string>; // numero (só dígitos) -> apikey do CallMeBot
   token: string;
 }
 
@@ -31,6 +34,7 @@ export function mergeConfig(saved: any): WhatsAppConfig {
     provider: (env.provider || saved?.provider || "evolution") as WhatsAppConfig["provider"],
     baseUrl: (env.baseUrl || saved?.base_url || "").replace(/\/$/, ""),
     instance: env.instance || saved?.instance || "",
+    callmebotKeys: saved?.callmebot_keys || saved?.callmebotKeys || {},
     token: env.token || saved?.api_token || "",
   };
 }
@@ -43,6 +47,16 @@ export async function sendWhatsAppText(
   text: string,
 ): Promise<{ ok: boolean; status: number; body: string }> {
   const phone = onlyDigits(number);
+  if (config.provider === "callmebot") {
+    const apikey = config.callmebotKeys?.[phone] || config.callmebotKeys?.[`+${phone}`] || "";
+    if (!apikey) {
+      throw new Error(`CallMeBot sem chave para o número final ${phone.slice(-4)}: cole a apikey dele em Configurações > WhatsApp.`);
+    }
+    const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent("+" + phone)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(apikey)}`;
+    const res = await fetch(url);
+    const body = await res.text().catch(() => "");
+    return { ok: res.ok, status: res.status, body: body.slice(0, 500) };
+  }
   if (!config.baseUrl || !config.instance || !config.token) {
     throw new Error("WhatsApp não configurado: preencha URL, instância e token em Configurações > WhatsApp.");
   }

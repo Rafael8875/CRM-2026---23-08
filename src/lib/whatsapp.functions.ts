@@ -11,10 +11,11 @@ export const DEFAULT_NOTIFY_NUMBERS = ["5579996531966", "5579981004975"];
 export const sendWhatsAppTest = createServerFn({ method: "POST" })
   .validator((data: any) =>
     z.object({
-      provider: z.enum(["evolution", "zapi"]).default("evolution"),
+      provider: z.enum(["evolution", "zapi", "callmebot"]).default("evolution"),
       base_url: z.string().default(""),
       instance: z.string().default(""),
       api_token: z.string().default(""),
+      callmebot_keys: z.record(z.string(), z.string()).default({}),
       numbers: z.array(z.string()).min(1),
     }).parse(data),
   )

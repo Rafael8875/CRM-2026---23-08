@@ -13,10 +13,12 @@ import { sendWhatsAppTest, DEFAULT_NOTIFY_NUMBERS } from "@/lib/whatsapp.functio
 // no número atual). Salva na tabela notification_settings (1 linha por usuário).
 
 interface SettingsForm {
-  provider: "evolution" | "zapi";
+  provider: "evolution" | "zapi" | "callmebot";
   base_url: string;
   instance: string;
   api_token: string;
+  callmebot_key1: string; // apikey do 1º número
+  callmebot_key2: string; // apikey do 2º número
   numbers: string; // separados por vírgula
   hour_before: number;
   hour_day: number;
@@ -24,10 +26,12 @@ interface SettingsForm {
 }
 
 const DEFAULTS: SettingsForm = {
-  provider: "evolution",
+  provider: "callmebot",
   base_url: "",
   instance: "",
   api_token: "",
+  callmebot_key1: "",
+  callmebot_key2: "",
   numbers: DEFAULT_NOTIFY_NUMBERS.join(", "),
   hour_before: 9,
   hour_day: 8,
@@ -56,12 +60,17 @@ export function WhatsAppSettings() {
 
   useEffect(() => {
     if (saved) {
+      const nums = (saved.notify_numbers?.length ? saved.notify_numbers : DEFAULT_NOTIFY_NUMBERS)
+        .map((n: string) => String(n).replace(/\D/g, ""));
+      const keys = saved.callmebot_keys || {};
       setForm({
-        provider: saved.provider || "evolution",
+        provider: saved.provider || "callmebot",
         base_url: saved.base_url || "",
         instance: saved.instance || "",
         api_token: saved.api_token || "",
-        numbers: (saved.notify_numbers?.length ? saved.notify_numbers : DEFAULT_NOTIFY_NUMBERS).join(", "),
+        callmebot_key1: keys[nums[0]] || "",
+        callmebot_key2: keys[nums[1]] || "",
+        numbers: nums.join(", "),
         hour_before: saved.hour_before ?? 9,
         hour_day: saved.hour_day ?? 8,
         enabled: saved.enabled ?? true,
@@ -73,13 +82,18 @@ export function WhatsAppSettings() {
     mutationFn: async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("Não autenticado");
+      const nums = form.numbers.split(/[,\n;]/).map((n) => n.replace(/\D/g, "")).filter(Boolean);
+      const callmebot_keys: Record<string, string> = {};
+      if (nums[0] && form.callmebot_key1.trim()) callmebot_keys[nums[0]] = form.callmebot_key1.trim();
+      if (nums[1] && form.callmebot_key2.trim()) callmebot_keys[nums[1]] = form.callmebot_key2.trim();
       const payload = {
         user_id: session.user.id,
         provider: form.provider,
         base_url: form.base_url.trim(),
         instance: form.instance.trim(),
         api_token: form.api_token.trim(),
-        notify_numbers: form.numbers.split(/[,\n;]/).map((n) => n.replace(/\D/g, "")).filter(Boolean),
+        notify_numbers: nums,
+        ...(form.provider === "callmebot" ? { callmebot_keys } : {}),
         hour_before: Number(form.hour_before),
         hour_day: Number(form.hour_day),
         enabled: form.enabled,
@@ -98,16 +112,22 @@ export function WhatsAppSettings() {
   });
 
   const testMutation = useMutation({
-    mutationFn: async () =>
-      testFn({
+    mutationFn: async () => {
+      const nums = form.numbers.split(/[,\n;]/).map((n) => n.replace(/\D/g, "")).filter(Boolean);
+      const callmebot_keys: Record<string, string> = {};
+      if (nums[0] && form.callmebot_key1.trim()) callmebot_keys[nums[0]] = form.callmebot_key1.trim();
+      if (nums[1] && form.callmebot_key2.trim()) callmebot_keys[nums[1]] = form.callmebot_key2.trim();
+      return testFn({
         data: {
           provider: form.provider,
           base_url: form.base_url.trim(),
           instance: form.instance.trim(),
           api_token: form.api_token.trim(),
-          numbers: form.numbers.split(/[,\n;]/).map((n) => n.trim()).filter(Boolean),
+          callmebot_keys,
+          numbers: nums,
         },
-      }),
+      });
+    },
     onSuccess: ({ results }) => {
       for (const r of results) {
         if (r.ok) toast.success(`Teste enviado para ${r.number}`);
@@ -134,8 +154,9 @@ export function WhatsAppSettings() {
         </CardTitle>
         <CardDescription className="text-muted-foreground">
           Aviso automático <b>1 dia antes</b> e <b>no dia do evento</b>, com data, hora, cliente,
-          local e link do Google Maps — enviado para os seus números pelo serviço intermediário
-          conectado ao seu WhatsApp atual (Evolution API ou Z-API, via QR Code no painel do serviço).
+          local e link do Google Maps — enviado para os seus números. Opção gratuita:
+          <b> CallMeBot</b> (só envia para os seus próprios números, sem mensalidade). Ou serviço
+          intermediário conectado ao seu WhatsApp atual (Evolution API ou Z-API, via QR Code).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -146,19 +167,35 @@ export function WhatsAppSettings() {
               onChange={(e) => setForm({ ...form, provider: e.target.value as SettingsForm["provider"] })}
               className={`${inputCls} w-full rounded-md px-3 border`}
             >
+              <option value="callmebot">CallMeBot (grátis)</option>
               <option value="evolution">Evolution API</option>
               <option value="zapi">Z-API</option>
             </select>)}
-          {field("URL do serviço (base URL)",
-            <Input placeholder="https://sua-evolution.exemplo.com" value={form.base_url}
-              onChange={(e) => setForm({ ...form, base_url: e.target.value })} className={inputCls} />,
-            form.provider === "zapi" ? "Z-API: https://api.z-api.io" : "Endereço da sua Evolution API")}
-          {field("Instância",
-            <Input placeholder="nome-da-instancia" value={form.instance}
-              onChange={(e) => setForm({ ...form, instance: e.target.value })} className={inputCls} />)}
-          {field("Token / chave da API",
-            <Input type="password" placeholder="••••••••" value={form.api_token}
-              onChange={(e) => setForm({ ...form, api_token: e.target.value })} className={inputCls} />)}
+          {form.provider === "callmebot" ? (
+            <>
+              {field("Chave CallMeBot do 1º número",
+                <Input type="password" placeholder="apikey recebida no WhatsApp" value={form.callmebot_key1}
+                  onChange={(e) => setForm({ ...form, callmebot_key1: e.target.value })} className={inputCls} />,
+                "A chave que o robô +34 621 34 34 03 respondeu para o primeiro número da lista abaixo")}
+              {field("Chave CallMeBot do 2º número",
+                <Input type="password" placeholder="apikey recebida no WhatsApp" value={form.callmebot_key2}
+                  onChange={(e) => setForm({ ...form, callmebot_key2: e.target.value })} className={inputCls} />,
+                "A chave que o robô respondeu para o segundo número da lista abaixo")}
+            </>
+          ) : (
+            <>
+            {field("URL do serviço (base URL)",
+              <Input placeholder="https://sua-evolution.exemplo.com" value={form.base_url}
+                onChange={(e) => setForm({ ...form, base_url: e.target.value })} className={inputCls} />,
+              form.provider === "zapi" ? "Z-API: https://api.z-api.io" : "Endereço da sua Evolution API")}
+            {field("Instância",
+              <Input placeholder="nome-da-instancia" value={form.instance}
+                onChange={(e) => setForm({ ...form, instance: e.target.value })} className={inputCls} />)}
+            {field("Token / chave da API",
+              <Input type="password" placeholder="••••••••" value={form.api_token}
+                onChange={(e) => setForm({ ...form, api_token: e.target.value })} className={inputCls} />)}
+            </>
+          )}
           {field("Meus números (com DDI e DDD, separados por vírgula)",
             <Input value={form.numbers}
               onChange={(e) => setForm({ ...form, numbers: e.target.value })} className={inputCls} />)}
@@ -192,8 +229,9 @@ export function WhatsAppSettings() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Antes do teste: crie a instância no serviço escolhido e conecte seu WhatsApp lendo o QR Code
-          no painel dele. Depois cole aqui URL, instância e token, salve e envie o teste.
+          {form.provider === "callmebot"
+            ? "CallMeBot: salve o robô +34 621 34 34 03 nos contatos de cada número, envie para ele \u201CI allow callmebot to send me messages\u201D, cole aqui a chave que ele responder para cada número, salve e envie o teste."
+            : "Antes do teste: crie a instância no serviço escolhido e conecte seu WhatsApp lendo o QR Code no painel dele. Depois cole aqui URL, instância e token, salve e envie o teste."}
         </p>
       </CardContent>
     </Card>
