@@ -30,7 +30,7 @@ export const sendWhatsAppTest = createServerFn({ method: "POST" })
           number,
           "✅ *Teste do CRM Festa e Eventos*\n\nSe você recebeu esta mensagem, as notificações de evento pelo WhatsApp estão funcionando. 🎉",
         );
-        results.push({ number, ok: r.ok, detail: r.ok ? "enviado" : `HTTP ${r.status}: ${r.body}` });
+        results.push({ number, ok: r.ok, detail: r.detail || (r.ok ? "enviado" : `HTTP ${r.status}: ${r.body}`) });
       } catch (e: any) {
         results.push({ number, ok: false, detail: e?.message || "erro desconhecido" });
       }

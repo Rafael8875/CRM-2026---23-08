@@ -47,7 +47,7 @@ export async function sendWhatsAppText(
   config: WhatsAppConfig,
   number: string,
   text: string,
-): Promise<{ ok: boolean; status: number; body: string }> {
+): Promise<{ ok: boolean; status: number; body: string; detail?: string }> {
   const phone = onlyDigits(number);
   if (config.provider === "callmebot") {
     const apikey = config.callmebotKeys?.[phone] || config.callmebotKeys?.[`+${phone}`] || "";
@@ -70,7 +70,25 @@ export async function sendWhatsAppText(
       body: JSON.stringify({ chatId: `${phone}@c.us`, message: text }),
     });
     const body = await res.text().catch(() => "");
-    return { ok: res.ok, status: res.status, body: body.slice(0, 500) };
+    let parsed: any = null;
+    try { parsed = JSON.parse(body); } catch {}
+    const providerMsg = String(parsed?.message || parsed?.error || parsed?.description || "").slice(0, 300);
+    if (res.ok && parsed?.idMessage) {
+      return { ok: true, status: res.status, body: body.slice(0, 500), detail: "enviado" };
+    }
+    let detail: string;
+    if (res.status === 401 || res.status === 403) {
+      detail = "Green API recusou: instância não autorizada. Confira se o WhatsApp está conectado por QR Code (Aparelhos conectados) e se idInstance/apiTokenInstance estão certos.";
+    } else if (res.status === 400) {
+      detail = `Green API recusou o envio (400)${providerMsg ? ": " + providerMsg : ""}. Confira o número e se a instância está conectada.`;
+    } else if (res.status === 404) {
+      detail = "Green API não encontrou a instância: confira o idInstance copiado do painel.";
+    } else if (res.status === 429) {
+      detail = "Green API limitou os envios (429): limite do plano grátis atingido ou muitos envios seguidos. Aguarde e tente de novo.";
+    } else {
+      detail = `Green API respondeu HTTP ${res.status}${providerMsg ? ": " + providerMsg : body ? ": " + body.slice(0, 200) : ""}`;
+    }
+    return { ok: false, status: res.status, body: body.slice(0, 500), detail };
   }
   if (!config.baseUrl || !config.instance || !config.token) {
     throw new Error("WhatsApp não configurado: preencha URL, instância e token em Configurações > WhatsApp.");

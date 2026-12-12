@@ -40,6 +40,8 @@ const DEFAULTS: SettingsForm = {
 
 export function WhatsAppSettings() {
   const [form, setForm] = useState<SettingsForm>(DEFAULTS);
+  const [testResult, setTestResult] = useState<Array<{ number: string; ok: boolean; detail: string }> | null>(null);
+  const [testError, setTestError] = useState<string>("");
   const queryClient = useQueryClient();
   const testFn = useServerFn(sendWhatsAppTest);
 
@@ -128,13 +130,19 @@ export function WhatsAppSettings() {
         },
       });
     },
+    onMutate: () => { setTestResult(null); setTestError(""); },
     onSuccess: ({ results }) => {
+      setTestResult(results);
       for (const r of results) {
-        if (r.ok) toast.success(`Teste enviado para ${r.number}`);
-        else toast.error(`Falhou para ${r.number}: ${r.detail}`);
+        if (r.ok) toast.success(`Teste enviado para o número final ${r.number.slice(-4)}`, { duration: 8000 });
+        else toast.error(`Falhou para o número final ${r.number.slice(-4)}: ${r.detail}`, { duration: 12000 });
       }
     },
-    onError: (e: any) => toast.error(`Erro no teste: ${e.message}`),
+    onError: (e: any) => {
+      const msg = e?.message || "erro desconhecido";
+      setTestError(msg);
+      toast.error(`Erro no teste: ${msg}`, { duration: 12000 });
+    },
   });
 
   const field = (label: string, node: React.ReactNode, hint?: string) => (
@@ -240,6 +248,19 @@ export function WhatsAppSettings() {
             ENVIAR TESTE AGORA
           </Button>
         </div>
+        {testError && (
+          <div className="rounded-md border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+            <b>Erro no teste:</b> {testError}
+          </div>
+        )}
+        {testResult && (
+          <div className={`rounded-md border p-4 text-sm space-y-1 ${testResult.every((r) => r.ok) ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-red-500/40 bg-red-500/10 text-red-200"}`}>
+            <b>{testResult.every((r) => r.ok) ? "✅ Teste enviado com sucesso!" : "❌ O teste falhou:"}</b>
+            {testResult.map((r) => (
+              <p key={r.number}>{r.ok ? "✅" : "❌"} Número final {r.number.slice(-4)}: {r.ok ? "mensagem enviada, confira o WhatsApp" : r.detail}</p>
+            ))}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">
           {form.provider === "greenapi"
             ? "Green API grátis: crie conta em green-api.com, crie uma instância no plano Developer (US$ 0), conecte seu WhatsApp lendo o QR Code em Aparelhos conectados, copie idInstance e apiTokenInstance do painel, cole aqui, salve e envie o teste."
