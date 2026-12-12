@@ -4,6 +4,8 @@
 //    header "apikey: <token>", body { number, text }
 //  - Z-API: POST {baseUrl}/instances/{instance}/token/{token}/send-text
 //    body { phone, message }
+//  - Green API (grátis, plano Developer): POST https://api.green-api.com/waInstance{idInstance}/sendMessage/{apiTokenInstance}
+//    body { chatId: "<numero>@c.us", message } (instance=idInstance, token=apiTokenInstance)
 //  - CallMeBot (grátis, só para os próprios números):
 //    GET https://api.callmebot.com/whatsapp.php?phone=<numero>&text=<texto>&apikey=<chave do numero>
 // Variáveis de ambiente (têm prioridade sobre a tela de configurações):
@@ -11,7 +13,7 @@
 // SOMENTE servidor: nunca importe este arquivo em componentes do navegador.
 
 export interface WhatsAppConfig {
-  provider: "evolution" | "zapi" | "callmebot";
+  provider: "evolution" | "zapi" | "callmebot" | "greenapi";
   baseUrl: string;
   instance: string;
   callmebotKeys: Record<string, string>; // numero (só dígitos) -> apikey do CallMeBot
@@ -54,6 +56,19 @@ export async function sendWhatsAppText(
     }
     const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent("+" + phone)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(apikey)}`;
     const res = await fetch(url);
+    const body = await res.text().catch(() => "");
+    return { ok: res.ok, status: res.status, body: body.slice(0, 500) };
+  }
+  if (config.provider === "greenapi") {
+    if (!config.instance || !config.token) {
+      throw new Error("Green API não configurada: cole idInstance e apiTokenInstance em Configurações > WhatsApp.");
+    }
+    const url = `https://api.green-api.com/waInstance${encodeURIComponent(config.instance)}/sendMessage/${encodeURIComponent(config.token)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chatId: `${phone}@c.us`, message: text }),
+    });
     const body = await res.text().catch(() => "");
     return { ok: res.ok, status: res.status, body: body.slice(0, 500) };
   }

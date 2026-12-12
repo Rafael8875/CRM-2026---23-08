@@ -13,7 +13,7 @@ import { sendWhatsAppTest, DEFAULT_NOTIFY_NUMBERS } from "@/lib/whatsapp.functio
 // no número atual). Salva na tabela notification_settings (1 linha por usuário).
 
 interface SettingsForm {
-  provider: "evolution" | "zapi" | "callmebot";
+  provider: "evolution" | "zapi" | "callmebot" | "greenapi";
   base_url: string;
   instance: string;
   api_token: string;
@@ -26,7 +26,7 @@ interface SettingsForm {
 }
 
 const DEFAULTS: SettingsForm = {
-  provider: "callmebot",
+  provider: "greenapi",
   base_url: "",
   instance: "",
   api_token: "",
@@ -64,7 +64,7 @@ export function WhatsAppSettings() {
         .map((n: string) => String(n).replace(/\D/g, ""));
       const keys = saved.callmebot_keys || {};
       setForm({
-        provider: saved.provider || "callmebot",
+        provider: saved.provider || "greenapi",
         base_url: saved.base_url || "",
         instance: saved.instance || "",
         api_token: saved.api_token || "",
@@ -154,8 +154,8 @@ export function WhatsAppSettings() {
         </CardTitle>
         <CardDescription className="text-muted-foreground">
           Aviso automático <b>1 dia antes</b> e <b>no dia do evento</b>, com data, hora, cliente,
-          local e link do Google Maps — enviado para os seus números. Opção gratuita:
-          <b> CallMeBot</b> (só envia para os seus próprios números, sem mensalidade). Ou serviço
+          local e link do Google Maps — enviado para os seus números. Opções gratuitas:
+          <b> Green API</b> (plano Developer, sem mensalidade) e <b>CallMeBot</b>. Ou serviço
           intermediário conectado ao seu WhatsApp atual (Evolution API ou Z-API, via QR Code).
         </CardDescription>
       </CardHeader>
@@ -167,11 +167,23 @@ export function WhatsAppSettings() {
               onChange={(e) => setForm({ ...form, provider: e.target.value as SettingsForm["provider"] })}
               className={`${inputCls} w-full rounded-md px-3 border`}
             >
+              <option value="greenapi">Green API (grátis)</option>
               <option value="callmebot">CallMeBot (grátis)</option>
               <option value="evolution">Evolution API</option>
               <option value="zapi">Z-API</option>
             </select>)}
-          {form.provider === "callmebot" ? (
+          {form.provider === "greenapi" ? (
+            <>
+              {field("idInstance (Green API)",
+                <Input placeholder="ex.: 1101000001" value={form.instance}
+                  onChange={(e) => setForm({ ...form, instance: e.target.value })} className={inputCls} />,
+                "Copie do painel da Green API, na sua instância")}
+              {field("apiTokenInstance (Green API)",
+                <Input type="password" placeholder="••••••••" value={form.api_token}
+                  onChange={(e) => setForm({ ...form, api_token: e.target.value })} className={inputCls} />,
+                "Copie do painel da Green API, na sua instância")}
+            </>
+          ) : form.provider === "callmebot" ? (
             <>
               {field("Chave CallMeBot do 1º número",
                 <Input type="password" placeholder="apikey recebida no WhatsApp" value={form.callmebot_key1}
@@ -229,7 +241,9 @@ export function WhatsAppSettings() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {form.provider === "callmebot"
+          {form.provider === "greenapi"
+            ? "Green API grátis: crie conta em green-api.com, crie uma instância no plano Developer (US$ 0), conecte seu WhatsApp lendo o QR Code em Aparelhos conectados, copie idInstance e apiTokenInstance do painel, cole aqui, salve e envie o teste."
+            : form.provider === "callmebot"
             ? "CallMeBot: salve o robô +34 621 34 34 03 nos contatos de cada número, envie para ele \u201CI allow callmebot to send me messages\u201D, cole aqui a chave que ele responder para cada número, salve e envie o teste."
             : "Antes do teste: crie a instância no serviço escolhido e conecte seu WhatsApp lendo o QR Code no painel dele. Depois cole aqui URL, instância e token, salve e envie o teste."}
         </p>
