@@ -124,8 +124,8 @@ function AuthenticatedLayout() {
 
         {isMobileMenuOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md lg:hidden animate-in fade-in duration-300">
-            <div className="fixed inset-y-0 left-0 w-72 bg-task-dark border-r border-white/10 p-6 shadow-2xl animate-in slide-in-from-left duration-300">
-              <div className="flex items-center justify-between mb-10">
+            <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto bg-task-dark border-r border-white/10 p-6 shadow-2xl animate-in slide-in-from-left duration-300 flex flex-col">
+              <div className="flex items-center justify-between mb-6 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
                     <DollarSign className="h-5 w-5 text-primary-foreground" />
@@ -136,20 +136,30 @@ function AuthenticatedLayout() {
                   <X />
                 </Button>
               </div>
-              <nav className="space-y-2">
+              <nav className="space-y-1.5 flex-1">
                 {menuItems.map((item) => (
                   <Link
                     key={item.to}
                     to={item.to}
                     onClick={() => setIsMobileMenuOpen(false)}
                     activeProps={{ className: "bg-white/10 text-white ring-1 ring-white/10" }}
-                    className="flex items-center gap-4 rounded-xl px-4 py-3.5 text-base font-bold text-muted-foreground transition-all duration-200"
+                    className="flex items-center gap-4 rounded-xl px-4 py-3 text-base font-bold text-muted-foreground transition-all duration-200"
                   >
                     <item.icon className="h-5 w-5" />
                     {item.label}
                   </Link>
                 ))}
               </nav>
+              <div className="pt-4 mt-4 border-t border-white/5 shrink-0">
+                <Button
+                  variant="ghost"
+                  onClick={handleLogout}
+                  className="w-full justify-start gap-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-all rounded-xl py-6"
+                >
+                  <LogOut className="h-5 w-5" />
+                  <span className="font-semibold">Sair da Conta</span>
+                </Button>
+              </div>
             </div>
           </div>
         )}
