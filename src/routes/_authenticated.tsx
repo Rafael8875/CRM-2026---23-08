@@ -75,9 +75,7 @@ function AuthenticatedLayout() {
       <aside className="hidden w-72 border-r border-white/5 bg-white/[0.02] backdrop-blur-2xl lg:flex lg:flex-col shadow-2xl">
         <div className="flex h-20 items-center px-8">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
-              <DollarSign className="h-5 w-5 text-primary-foreground" />
-            </div>
+            <img src="/logo.svg" alt="CRM Festa e Eventos" className="h-9 w-9 rounded-lg shadow-lg shadow-primary/20" />
             <span className="text-xl font-extrabold tracking-tight text-white">CRM Festa e Eventos</span>
           </div>
         </div>
@@ -112,9 +110,7 @@ function AuthenticatedLayout() {
       <div className="flex flex-col flex-1 min-w-0 bg-task-dark">
         <header className="flex h-20 items-center justify-between border-b border-white/5 bg-white/[0.02] backdrop-blur-xl px-6 lg:hidden shadow-2xl">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
-              <DollarSign className="h-5 w-5 text-primary-foreground" />
-            </div>
+            <img src="/logo.svg" alt="CRM Festa e Eventos" className="h-9 w-9 rounded-lg shadow-lg shadow-primary/20" />
             <span className="text-xl font-extrabold tracking-tight text-white">CRM Festa e Eventos</span>
           </div>
           <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="rounded-xl hover:bg-white/10 transition-colors">
@@ -127,9 +123,7 @@ function AuthenticatedLayout() {
             <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto bg-task-dark border-r border-white/10 p-6 shadow-2xl animate-in slide-in-from-left duration-300 flex flex-col">
               <div className="flex items-center justify-between mb-6 shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-                    <DollarSign className="h-5 w-5 text-primary-foreground" />
-                  </div>
+                  <img src="/logo.svg" alt="CRM Festa e Eventos" className="h-9 w-9 rounded-lg shadow-lg shadow-primary/20" />
                   <span className="text-xl font-extrabold tracking-tight text-white">CRM Festa e Eventos</span>
                 </div>
                 <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)} className="rounded-xl hover:bg-white/10">
