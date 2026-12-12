@@ -17,13 +17,72 @@ function AuthComponent() {
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [loading, setLoading] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
   const navigate = Route.useNavigate();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) navigate({ to: "/dashboard" });
+    // Retorno do link "Esqueci minha senha": o Supabase manda
+    // #access_token=...&type=recovery e dispara PASSWORD_RECOVERY.
+    const isRecoveryLink = window.location.hash.includes("type=recovery");
+    if (isRecoveryLink) setRecoveryMode(true);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
     });
+
+    if (!isRecoveryLink) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) navigate({ to: "/dashboard" });
+      });
+    }
+
+    return () => subscription.unsubscribe();
   }, [navigate]);
+
+  const handleForgotPassword = async () => {
+    const email = user.trim();
+    if (!email || !email.includes("@")) {
+      toast.error("Preencha seu e-mail no campo Usuário para recuperar a senha.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + "/auth",
+      });
+      if (error) throw error;
+      toast.success("Enviamos um link de recuperação para o seu e-mail. Verifique a caixa de entrada (e o spam).");
+    } catch (error: any) {
+      toast.error(error.message || "Não foi possível enviar o e-mail de recuperação.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPass.length < 6) {
+      toast.error("A nova senha precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (newPass !== confirmPass) {
+      toast.error("As senhas não conferem. Digite a mesma senha nos dois campos.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPass });
+      if (error) throw error;
+      toast.success("Senha alterada com sucesso!");
+      window.location.href = "/dashboard";
+    } catch (error: any) {
+      toast.error(error.message || "Não foi possível alterar a senha. Peça um novo link de recuperação.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,8 +151,45 @@ function AuthComponent() {
             <DollarSign className="h-7 w-7 text-primary-foreground" />
           </div>
           <CardTitle className="text-3xl font-black text-white tracking-tight">CRM Festa e Eventos</CardTitle>
-          <CardDescription className="text-muted-foreground font-medium">Acesse sua plataforma financeira</CardDescription>
+          <CardDescription className="text-muted-foreground font-medium">
+            {recoveryMode ? "Crie uma nova senha para sua conta" : "Acesse sua plataforma financeira"}
+          </CardDescription>
         </CardHeader>
+        {recoveryMode ? (
+        <form onSubmit={handleResetPassword}>
+          <CardContent className="space-y-5 p-8 pt-0">
+            <div className="space-y-2">
+              <Label htmlFor="new-pass" className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Nova senha</Label>
+              <Input
+                id="new-pass"
+                type="password"
+                value={newPass}
+                onChange={(e) => setNewPass(e.target.value)}
+                placeholder="••••••••"
+                className="h-12 border-white/5 bg-white/[0.03] text-white placeholder:text-muted-foreground/30 rounded-xl focus:ring-1 focus:ring-primary transition-all px-4"
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirm-pass" className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Confirmar nova senha</Label>
+              <Input
+                id="confirm-pass"
+                type="password"
+                value={confirmPass}
+                onChange={(e) => setConfirmPass(e.target.value)}
+                placeholder="••••••••"
+                className="h-12 border-white/5 bg-white/[0.03] text-white placeholder:text-muted-foreground/30 rounded-xl focus:ring-1 focus:ring-primary transition-all px-4"
+                autoComplete="new-password"
+              />
+            </div>
+          </CardContent>
+          <CardFooter className="p-8 pt-0 pb-10">
+            <Button type="submit" className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-xl shadow-primary/20 transition-all active:scale-95" disabled={loading}>
+              {loading ? "Salvando..." : "Salvar nova senha"}
+            </Button>
+          </CardFooter>
+        </form>
+        ) : (
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-5 p-8 pt-0">
             <div className="space-y-2">
@@ -117,6 +213,16 @@ function AuthComponent() {
                 placeholder="••••••••"
                 className="h-12 border-white/5 bg-white/[0.03] text-white placeholder:text-muted-foreground/30 rounded-xl focus:ring-1 focus:ring-primary transition-all px-4"
               />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                  className="text-sm font-medium text-primary hover:underline disabled:opacity-50"
+                >
+                  Esqueci minha senha
+                </button>
+              </div>
             </div>
           </CardContent>
           <CardFooter className="p-8 pt-0 pb-10">
@@ -125,6 +231,7 @@ function AuthComponent() {
             </Button>
           </CardFooter>
         </form>
+        )}
       </Card>
     </div>
   );

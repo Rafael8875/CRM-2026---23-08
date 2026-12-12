@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Trash2, Loader2, Plus, Users, ShieldCheck } from "lucide-react";
+import { FileText, Trash2, Loader2, Plus, Users, ShieldCheck, KeyRound } from "lucide-react";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { listUsers } from "@/lib/users.functions";
@@ -23,7 +23,34 @@ function SettingsComponent() {
   const [templateTitle, setTemplateTitle] = useState("");
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [grokApiKey, setGrokApiKey] = useState(() => localStorage.getItem("grok_api_key") || "");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("A nova senha precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("As senhas não conferem. Digite a mesma senha nos dois campos.");
+      return;
+    }
+    setIsChangingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      toast.success("Senha alterada com sucesso!");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error: any) {
+      toast.error(error.message || "Não foi possível alterar a senha.");
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
   
   const queryClient = useQueryClient();
   const getUsers = useServerFn(listUsers);
@@ -146,6 +173,10 @@ function SettingsComponent() {
           <TabsTrigger value="grok" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold px-6">
             <ShieldCheck className="h-4 w-4 mr-2" />
             GROK (IA)
+          </TabsTrigger>
+          <TabsTrigger value="account" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold px-6">
+            <KeyRound className="h-4 w-4 mr-2" />
+            CONTA
           </TabsTrigger>
         </TabsList>
 
@@ -332,6 +363,53 @@ function SettingsComponent() {
                   SALVAR CHAVE
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="account" className="animate-in fade-in slide-in-from-bottom-2">
+          <Card className="bg-white/[0.02] border-white/5 backdrop-blur-md shadow-2xl">
+            <CardHeader>
+              <CardTitle className="text-white flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-primary" />
+                Trocar senha
+              </CardTitle>
+              <CardDescription className="text-muted-foreground">
+                Defina uma nova senha para acessar o CRM. Mínimo de 6 caracteres.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Nova senha</label>
+                  <Input
+                    type="password"
+                    placeholder="••••••••"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    className="bg-white/[0.05] border-white/10 text-white h-12"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Confirmar nova senha</label>
+                  <Input
+                    type="password"
+                    placeholder="••••••••"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    autoComplete="new-password"
+                    className="bg-white/[0.05] border-white/10 text-white h-12"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  disabled={isChangingPassword}
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
+                >
+                  {isChangingPassword ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                  {isChangingPassword ? "SALVANDO..." : "ALTERAR SENHA"}
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </TabsContent>
