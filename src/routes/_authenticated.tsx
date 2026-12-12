@@ -9,7 +9,8 @@ import {
   LogOut,
   Menu,
   X,
-  MessageCircle
+  MessageCircle,
+  FileText
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ function AuthenticatedLayout() {
   const menuItems = [
     { label: "Dashboard", icon: LayoutDashboard, to: "/dashboard" },
     { label: "Clientes e Contratos", icon: Users, to: "/clients" },
+    { label: "Meus Contratos", icon: FileText, to: "/meus-contratos" },
     { label: "Financeiro", icon: DollarSign, to: "/financial" },
     { label: "Agenda", icon: Calendar, to: "/agenda" },
     { label: "Chat IA", icon: MessageCircle, to: "/chat" },

@@ -25,6 +25,7 @@ import {
   Wallet 
 } from "lucide-react";
 import { TransactionModal } from "@/components/crm/TransactionModal";
+import { MonthlyValuesPanel } from "@/components/crm/MonthlyValuesPanel";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -142,6 +143,8 @@ function FinancialComponent() {
         onOpenChange={setIsModalOpen} 
         defaultType={modalType} 
       />
+
+      <MonthlyValuesPanel />
 
       <div className="grid gap-6 md:grid-cols-3">
         <Card className="border-white/5 bg-task-green/[0.02] backdrop-blur-md shadow-2xl rounded-2xl overflow-hidden group border-task-green/10">

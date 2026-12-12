@@ -11,6 +11,8 @@ import { listUsers } from "@/lib/users.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { UserModal } from "@/components/crm/UserModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WhatsAppSettings } from "@/components/crm/WhatsAppSettings";
+import { MessageCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsComponent,
@@ -136,6 +138,10 @@ function SettingsComponent() {
           <TabsTrigger value="users" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold px-6">
             <Users className="h-4 w-4 mr-2" />
             USUÁRIOS
+          </TabsTrigger>
+          <TabsTrigger value="whatsapp" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold px-6">
+            <MessageCircle className="h-4 w-4 mr-2" />
+            WHATSAPP
           </TabsTrigger>
           <TabsTrigger value="grok" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground font-bold px-6">
             <ShieldCheck className="h-4 w-4 mr-2" />
@@ -285,6 +291,10 @@ function SettingsComponent() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="whatsapp" className="animate-in fade-in slide-in-from-bottom-2">
+          <WhatsAppSettings />
         </TabsContent>
 
         <TabsContent value="grok" className="animate-in fade-in slide-in-from-bottom-2">
