@@ -42,7 +42,7 @@ function SettingsComponent() {
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
-      toast.success("Senha alterada com sucesso!");
+      toast.success("Senha alterada! Da próxima vez entre com usuário admin e esta nova senha.");
       setNewPassword("");
       setConfirmPassword("");
     } catch (error: any) {
@@ -374,7 +374,7 @@ function SettingsComponent() {
                 Trocar senha
               </CardTitle>
               <CardDescription className="text-muted-foreground">
-                Defina uma nova senha para acessar o CRM. Mínimo de 6 caracteres.
+                Defina uma nova senha para acessar o CRM. Mínimo de 6 caracteres. Depois de trocar, entre com usuário admin e esta nova senha (o admin/admin antigo deixa de funcionar).
               </CardDescription>
             </CardHeader>
             <CardContent>

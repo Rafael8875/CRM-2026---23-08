@@ -93,9 +93,73 @@ function AuthComponent() {
       let finalEmail = user;
       let finalPassword = pass;
 
-      if ((user === "admin" && pass === "admin") || (user === "8875" && pass === "8875")) {
+      if (user === "admin" || user === "8875") {
         finalEmail = "admin@crm.com";
-        finalPassword = "CrmAdmin#2026!Secure";
+        // A senha digitada é a senha real da conta. O atalho antigo
+        // admin/admin só funciona enquanto a senha não for trocada em
+        // Configurações > Conta; depois da troca, entre com
+        // usuário "admin" e a nova senha que você definiu.
+        if (pass === "admin" || pass === "8875") {
+          finalPassword = "CrmAdmin#2026!Secure";
+        }
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: finalEmail,
+        password: finalPassword,
+      });
+
+      if (error) throw error;
+      
+      toast.success("Enviamos um link de recuperação para o seu e-mail. Verifique a caixa de entrada (e o spam).");
+    } catch (error: any) {
+      toast.error(error.message || "Não foi possível enviar o e-mail de recuperação.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPass.length < 6) {
+      toast.error("A nova senha precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (newPass !== confirmPass) {
+      toast.error("As senhas não conferem. Digite a mesma senha nos dois campos.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPass });
+      if (error) throw error;
+      toast.success("Senha alterada com sucesso!");
+      window.location.href = "/dashboard";
+    } catch (error: any) {
+      toast.error(error.message || "Não foi possível alterar a senha. Peça um novo link de recuperação.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    console.log("Login attempt with:", user);
+
+    try {
+      let finalEmail = user;
+      let finalPassword = pass;
+
+      if (user === "admin" || user === "8875") {
+        finalEmail = "admin@crm.com";
+        // A senha digitada é a senha real da conta. O atalho antigo
+        // admin/admin só funciona enquanto a senha não for trocada em
+        // Configurações > Conta; depois da troca, entre com
+        // usuário "admin" e a nova senha que você definiu.
+        if (pass === "admin" || pass === "8875") {
+          finalPassword = "CrmAdmin#2026!Secure";
+        }
       }
 
       const { data, error } = await supabase.auth.signInWithPassword({
